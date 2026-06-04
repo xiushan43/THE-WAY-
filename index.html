@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國高營報到系統</title>
+    <!-- 引入 Firebase SDK - 建議使用最新的 CDN 連結 -->
+    <!-- Firebase core SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <!-- Firebase Realtime Database SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <!-- Firebase Authentication SDK (如果需要使用者登入，請加入) -->
+    <!-- <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script> -->
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+            color: #333;
+            line-height: 1.6;
+        }
+        h1, h2 {
+            color: #0056b3;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        .section-title {
+            font-size: 1.5em;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+        }
+        .floor-plan-box {
+            background-color: #e9f5ff;
+            border: 1px dashed #cce5ff;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            white-space: pre-wrap; /* Preserve whitespace and line breaks */
+            word-break: break-all;
+            line-height: 1.3;
+        }
+        .group-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .group-card {
+            background-color: #e9f5ff;
+            border: 1px solid #cce5ff;
+            border-radius: 5px;
+            padding: 15px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+        .group-card h3 {
+            margin-top: 0;
+            color: #004085;
+            border-bottom: 1px solid #b8daff;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+        }
+        .group-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .group-card li {
+            padding: 5px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        /* 已簽到狀態的樣式 */
+        .group-card li.checked-in {
+            color: green;
+            font-weight: bold;
+        }
+        /* 為已簽到的人名添加勾勾 */
+        .group-card li.checked-in::before {
+            content: "✓ ";
+            color: green;
+            margin-right: 5px;
+        }
+        .checkin-btn {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.2s ease;
+        }
+        .checkin-btn:hover {
+            background-color: #218838;
+        }
+        .checkin-btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        #initialDataStatus, #undoNotification {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            color: #856404;
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #undoNotification {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+            display: none; /* 預設隱藏 */
+        }
+        #undoNotification button {
+            margin-left: 15px;
+            background-color: #0c5460;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #undoNotification button:hover {
+            background-color: #0b4b54;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>國高營報到處</h1>
+        <p>為您將報到資訊與名單整理如下，方便您當天確認：</p>
+
+        <h2 class="section-title">一、 報到平面圖</h2>
+        <p>地點：教會一樓空間</p>
+        <div class="floor-plan-box">
+====================================================================
+                       【 教 會 大 門 / 入 口 】
+====================================================================
+
+                        ［ 總 報 到 處 桌 區 ］
+                   (配置工作人員、簽到表、活動物資)
+
+--------------------------------------------------------------------
+             ⬇️ 報到完成後，由引導員引導向後方尋找組別入列 ⬇️
+
+      [第1排]   [第2排]   [第3排]   [第4排]   [第5排]   [第6排]
+      (第1組)   (第2組)   (第3組)   (第4組)   (第5組)   (第6組)
+空      🧍        🧍        🧍        🧍        🧍        🧍     空
+走      🧍        🧍        🧍        🧍        🧍        🧍     走
+道                                                                道
+      [第7排]   [第8排]   [第9排]   [第10排]  [第11排]  [第12排]
+      (第7組)   (第8組)   (第9組)   (第10組)  (第11組)  (第12組)
+        🧍        🧍        🧍        🧍        🧍        🧍
+        🧍        🧍        🧍        🧍        🧍        🧍
+                                                                中間
+      [第13排]  [第14排]  [第15排]  [第16排]  [第17排]            走道
+      (第13組)  (第14組)  (第15組)  (第16組)  (第17組)
+        🧍        🧍        🧍        🧍        🧍
+        🧍        🧍        🧍        🧍        🧍
+
+====================================================================
+                        【 主 舞 台 / 教 會 內 部 】
+        </div>
+
+        <h2 class="section-title">二、 分組報到名單總表</h2>
+        <div id="initialDataStatus">正在檢查初始資料...</div>
+        <!-- 復原通知區塊，預設隱藏 -->
+        <div id="undoNotification">
+            <span id="undoMessage"></span>
+            <button id="undoButton">復原</button>
+        </div>
+        <div id="groupList" class="group-list">
+            <!-- 名單將由 JavaScript 動態載入 -->
+            <p>載入中...</p>
+        </div>
+    </div>
+
+    <script>
+        // 您的 Firebase 配置資訊
+        // 請務必將這些 'YOUR_...' 替換成您在 Firebase 控制台「專案設定」中找到的實際值
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY", // 範例: "AIzaSyC..."
+            authDomain: "the-way-d0948.firebaseapp.com",
+            databaseURL: "https://the-way-d0948-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "the-way-d0948",
+            storageBucket: "the-way-d0948.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID", // 範例: "548565004338"
+            appId: "YOUR_APP_ID" // 範例: "1:548565004338:web:abcdef1234567890abcdef"
+        };
+
+        // 初始化 Firebase 應用程式
+        const app = firebase.initializeApp(firebaseConfig);
+
+        // 取得 Realtime Database
